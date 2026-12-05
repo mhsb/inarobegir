@@ -1,6 +1,6 @@
 // ایناروبگیر service worker: lets the app open instantly and without a connection.
 // It never caches or answers data requests (Supabase), so lists are always live.
-const VERSION = 'inarobeg-v3';
+const VERSION = 'inarobeg-v4';
 const SHELL = ['./', './index.html', './supabase.js', './Vazirmatn.woff2', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -21,6 +21,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin === location.origin && /^\/hefzkon(\/|$)/.test(url.pathname)) return;   // برنامهٔ باغ حفظ سرویس‌ورکر و کش خودش را دارد؛ اینجا دخالت نکن
 
   // Pages. Only the app itself is saved (never diag.html, error pages or anything else).
   if (req.mode === 'navigate') {

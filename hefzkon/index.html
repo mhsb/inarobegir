@@ -3469,8 +3469,8 @@ function aleItem(id) {
 }
 const S_ = (L, ...v) => v.map(x => L + '-' + x);
 const ALE_SND = { welcome: 'سلام و خوشامد گرم راهنما (۲–۳ ثانیه)', again: '«دوباره گوش کن» ملایم و مهربان', good: 'تشویق شاد کوتاه (آفرین!)', bell: 'صدای زنگ (افکت)',
-  'q-above': '«علامتِ بالای حرف کدام است؟»', 'q-below': '«علامتِ پایین حرف کدام است؟»', 'q-dot': '«نقطه دارد؟»', 'q-dotup': '«نقطه بالا دارد؟»', 'q-dotdown': '«نقطه پایین دارد؟»', 'q-pish': '«علامت پیش کدام است؟»', 'q-which': '«کدام است؟»',
-  fat: 'نام علامت: «زبر»', kas: 'نام علامت: «زیر»', dam: 'نام علامت: «پیش»' };
+  'q-above': '«علامتِ بالای حرف کدام است؟»', 'q-below': '«علامتِ پایین حرف کدام است؟»', 'q-dot': '«نقطه دارد؟»', 'q-dotup': '«نقطه بالا دارد؟»', 'q-dotdown': '«نقطه پایین دارد؟»', 'q-dam': '«علامتِ ضمه کدام است؟»', 'q-which': '«کدام است؟»',
+  fat: 'نام علامت: «فتحه»', kas: 'نام علامت: «کسره»', dam: 'نام علامت: «ضمه»' };
 const hearQ = (a, b) => ({ k: 'hear', say: a, opts: [a, b] });
 const seeQ = (a, b) => ({ k: 'see', show: a, opts: [a, b] });
 const findQ = (a, ...p) => ({ k: 'find', target: a, pool: [a, ...p] });
@@ -3507,7 +3507,7 @@ const ALE_LESSONS = {
   },
   '1-7': {
     id: '1-7', tier: 1, order: 7, review: ['lam', 'mim-a', 'mim-i'], new: 'dam',
-    checks: [{ k: 'q', snd: 'q-pish', icon: '❓', opts: ['nun-u', 'nun-a', 'nun-i'], right: 'nun-u' }, hearQ('lam-u', 'lam-i'), seeQ('mim-u', 'mim-a')],
+    checks: [{ k: 'q', snd: 'q-dam', icon: '❓', opts: ['nun-u', 'nun-a', 'nun-i'], right: 'nun-u' }, hearQ('lam-u', 'lam-i'), seeQ('mim-u', 'mim-a')],
     activities: [{ k: 'mark', letters: ['alif', 'mim', 'nun', 'lam'], signs: ['fat', 'kas', 'dam'], pool: ['fat', 'kas', 'dam'] }, { k: 'say', ids: ['mim-a', 'mim-i', 'mim-u'] }, { k: 'rhythm', seq: ['mim-a', 'mim-i', 'mim-u', 'nun-a', 'nun-i', 'nun-u'] }, { k: 'listen', pairs: [['mim-a', 'mim-u'], ['nun-i', 'nun-i'], ['lam-u', 'lam-i'], ['mim-u', 'mim-u'], ['nun-a', 'nun-u'], ['lam-i', 'lam-i']] }]
   },
   '1-8': {

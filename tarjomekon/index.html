@@ -94,7 +94,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .dpt{display:flex;gap:6px;margin-bottom:8px}
 .dp .hl{max-height:240px}
 .vb{display:flex;gap:6px}
-.docstage{--pw:min(86vw,360px);position:relative}
+.docstage{--pw:min(72%,280px);position:relative}
 .doclayer{position:relative}
 .doc{position:relative;outline:none;font-size:17px;line-height:2.05;padding:4px 8px;min-height:120px}
 .doc p{margin:0 0 .9em;border-radius:6px;position:relative}
@@ -913,7 +913,7 @@ doc.addEventListener('click',function(e){
     if(!sw.lock&&(Math.abs(dx)>10||Math.abs(dy)>10))sw.lock=(dx>0&&Math.abs(dx)>Math.abs(dy)*1.5)?'x':'y';
     if(sw.lock==='x'){
       if(e.cancelable)e.preventDefault();
-      layer.style.transition='none';layer.style.transform='translateX('+Math.max(0,Math.min(sw.pw,dx*0.9))+'px)';
+      layer.style.transition='none';layer.style.transform='translateX('+Math.max(0,Math.min(sw.pw,dx*1.25))+'px)';
     }
   },{passive:false});
   function end(){

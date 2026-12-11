@@ -435,6 +435,9 @@ main{position:relative;z-index:0}
 .alf-opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.alf-o{font-size:2.4rem;min-height:96px}.alf-o.ok{background:#d9f5e3;box-shadow:0 0 0 3px var(--leaf)}
 
 [hidden]{display:none!important}
+.bub3d{position:relative;height:340px;margin-top:10px;border-radius:26px;overflow:hidden;background:#cfeff0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.6),0 6px 18px rgba(22,50,79,.12);touch-action:manipulation}
+.bub3d canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.b3w{position:absolute;left:0;top:0;background:transparent;border:0;padding:6px 2px;font-family:var(--quran);line-height:1.5;color:#0f2c4a;text-align:center;direction:rtl;cursor:pointer;text-shadow:0 0 6px #fff,0 0 2px #fff;-webkit-tap-highlight-color:transparent;will-change:transform;white-space:normal;word-break:keep-all}
 /* الفبا: درس‌ها */
 .ale-tier{margin:6px 0 4px;font-weight:800;color:var(--muted)}
 .ale-path{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;direction:rtl}
@@ -502,6 +505,7 @@ body.speaking .mas svg{animation:masNod .5s ease-in-out infinite alternate}
 .mas-bar{display:block;height:9px;border-radius:9px;background:#e4ecdf;overflow:hidden}.mas-bar u{display:block;height:100%;background:var(--leaf,#2f9e6a);border-radius:9px}
 .mas-hello{display:flex;align-items:center;gap:10px}.mas-hello h1{margin:0}.mas.hello{width:62px}
 .ale-top .mas.mini{margin-inline-start:auto}
+.steps:has(i.long){background:var(--bg2);border-radius:99px;overflow:hidden;gap:0}.steps i.long{background:var(--gold)}
 </style>
 </head>
 <body>
@@ -804,11 +808,42 @@ const IC = {
   lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'
 };
 const R = () => { const h = location.hash.replace(/^#\/?/, ''); const [name, ...arg] = h.split('/'); return { name: name || 'home', arg }; };
-const go = p => { if (location.hash === '#/' + p) draw(); else location.hash = '#/' + p; };
+/* ---- ناوبری سلسله‌مراتبی: خانه(۰) › زبانه‌ها(۱) › صفحه‌های داخلی(۲+) ---- */
+const TABS = ['garden', 'alf', 'games', 'parents'];
+const NAVD = () => (history.state && typeof history.state.d === 'number') ? history.state.d : 0;
+let navPend = null, navPrev = 'home';
+const lvlOf = p => { const n = (p || '').split('/')[0]; return !n ? 0 : (TABS.includes(n) && p === n) ? 1 : 2; };
+const goSet = (p, mode) => { const d = lvlOf(p) === 2 ? Math.max(2, NAVD() + (mode === 'push' ? 1 : 0)) : lvlOf(p); history[mode + 'State']({ d }, '', '#/' + p); };
+const go = p => {
+  if (location.hash.replace(/^#\/?/, '') === p && !navPend) { draw(); return; }
+  const L = lvlOf(p), d = NAVD();
+  if (L === 0) { if (d > 0) { navPend = { p: '', mode: 'replace' }; history.go(-d); } else draw(); return; }
+  if (L === 1) {
+    if (d === 0) { goSet(p, 'push'); route(); }
+    else if (d === 1) { goSet(p, 'replace'); route(); }
+    else { navPend = { p, mode: 'replace' }; history.go(-(d - 1)); }
+    return;
+  }
+  goSet(p, 'push'); route();
+};
+window.addEventListener('popstate', () => {
+  if (navPend) { const q = navPend; navPend = null; if (q.p === '') history.replaceState({ d: 0 }, '', '#/'); else history.replaceState({ d: lvlOf(q.p) }, '', '#/' + q.p); }
+  if (/^(lesson|run|world)$/.test(navPrev) && sess && !/^(lesson|run|world)$/.test(R().name)) { sess = null; }
+  route();
+});
+(function () {                                                      // شروع سرد: پشتهٔ طبیعی بساز تا «بک» به صفحهٔ بالاتر برود
+  const n = R().name, arg = R().arg;
+  if (history.state && typeof history.state.d === 'number') return;
+  if (n === 'home' || n === 'who') { history.replaceState({ d: 0 }, ''); return; }
+  const cur = location.hash; history.replaceState({ d: 0 }, '', location.pathname + location.search);
+  const par = n === 's' ? 'garden' : n === 'alf' && arg.length ? 'alf' : n === 'downloads' ? 'parents' : null;
+  let d = 0; if (par) { history.pushState({ d: 1 }, '', '#/' + par); d = 1; }
+  history.pushState({ d: d + 1 }, '', cur);
+})();
 const VIEW = {};
 let sess = null, unlockUntil = 0, gateQ = null, tmpAv = AVATARS[0], deferredPrompt = null, audioReport = null;
 
-function route() { stopAudio(); draw(); window.scrollTo(0, 0); }
+function route() { stopAudio(); draw(); window.scrollTo(0, 0); navPrev = R().name; }
 function draw() {
   const { name, arg } = R();
   let v = name;
@@ -828,6 +863,7 @@ function draw() {
   } else { top.innerHTML = ''; nav.innerHTML = ''; nav.hidden = true; top.hidden = true; }
   $('#main').innerHTML = (VIEW[v] || VIEW.home)(arg);
   if (VIEW[v + '_after']) VIEW[v + '_after'](arg);
+  if (document.getElementById('b3c')) bubStart();
   hydrateAyImgs($('#main'));
   drawDemoBar();
 }
@@ -978,7 +1014,7 @@ function orderedUnlearned(from) {
 }
 function startSession(queue) {
   if (!queue.length) { toast('فعلاً چیزی برای تمرین نیست'); return; }
-  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null };
+  sess = { q: queue, i: 0, stars: 0, newN: [], rev: 0, good: 0, surahDone: null, gs: 0, bs: 0, gstar: 0, newRec: false };
   beginItem(); go('lesson');
 }
 function startMode(mode) {
@@ -1064,7 +1100,7 @@ function blankOpts(st, w, it) { const i = st.hidden[st.k], t = w[i]; return shuf
 const wordSpans = (w, hideSet, hl) => w.map((x, i) => `<span class="w${hideSet.has(i) ? ' hide' : ''}${hl === i ? ' hl' : ''}" data-i="${i}">${esc(x)}</span>`).join(' ');
 function lessonHead() {
   const c = sess.cur, n = sess.q.length;
-  const bars = sess.q.map((_, i) => `<i class="${i < sess.i ? 'done' : i === sess.i ? 'on' : ''}"></i>`).join('');
+  const bars = n > 24 ? `<i class="long" style="flex:none;width:${Math.round(100 * sess.i / n)}%;max-width:100%"></i>` : sess.q.map((_, i) => `<i class="${i < sess.i ? 'done' : i === sess.i ? 'on' : ''}"></i>`).join('');
   const g = n && sess.q[0].game, lab = g ? `${GAMES[g].emoji} ${GAMES[g].name}` : c && c.it.t === 'new' ? '🌱 آیهٔ جدید' : '💧 مرور';
   return `<div class="qhead"><span>${lab} · ${fa(Math.min(sess.i + 1, n))} از ${fa(n)}</span><button class="x" data-act="quit" aria-label="خروج">✕</button></div><div class="steps" aria-hidden="true">${bars}</div>`;
 }
@@ -1123,7 +1159,7 @@ function feedback() {
   const isNew = it.t === 'new', g = it.game;
   if (g) {
     const good = r === 'good';
-    return `<div class="card empty" style="margin-top:14px"><div class="big-emoji">${good ? '🎉' : '👏'}</div><h1 style="font-size:1.3rem">${good ? 'عالی بود! بدون اشتباه' : 'آفرین! تمامش کردی'}</h1>${good ? '<p class="muted">+۱ ستاره ⭐</p>' : '<p class="muted">دفعهٔ بعد بدون اشتباه هم می‌شود</p>'}
+    return `<div class="card empty" style="margin-top:14px"><div class="big-emoji">${good ? '🎉' : '👏'}</div><h1 style="font-size:1.3rem">${good ? 'عالی بود! بدون اشتباه' : 'آفرین! تمامش کردی'}</h1>${good && sess.gs > 1 ? `<p><b>🔥 ${fa(sess.gs)} بار پشت‌سرهم بدون اشتباه</b></p>` : ''}${good ? '<p class="muted">+۱ ستاره ⭐</p>' : '<p class="muted">دفعهٔ بعد بدون اشتباه هم می‌شود</p>'}
       <div style="margin-top:12px"><button class="btn" data-act="nextItem">${sess.i + 1 >= sess.q.length ? 'تمام' : 'دور بعد'}</button></div></div>`;
   }
   const emoji = isNew ? '🌱' : r === 'good' ? '🌸' : r === 'ok' ? '🌿' : '💧';
@@ -1135,6 +1171,14 @@ function feedback() {
 }
 function lessonEnd() {
   const p = P(), rec = p.days[today()] || {}, g = sess.q[0] && sess.q[0].game;
+  if (g && sess.q[0].full) {
+    const n = sess.q.length, best = recOf(g);
+    return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">${GAMES[g].emoji}</div><h1>آفرین ${esc(p.name)}!</h1>
+    ${sess.newRec ? `<div class="card" style="background:#fff3c4;margin:10px 0"><b>🏆 رکورد تازه! ${fa(sess.bs)} آیهٔ پشت‌سرهم بدون اشتباه</b></div>` : ''}
+    <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.good)} از ${fa(n)}</b><span>بدون اشتباه</span></div><div><b>${fa(sess.bs)}</b><span>بهترین پشت‌سرهم این دور</span></div><div><b>${fa(best)}</b><span>🏆 رکورد تو</span></div></div>
+    <div class="card" style="background:#eaf6ef;margin:10px 0;text-align:start"><b>🌱 همهٔ آیه‌هایی که تا حالا حفظ کرده‌ای را بازی کردی!</b><p class="muted" style="margin:6px 0 10px">هر آیهٔ تازه‌ای که بکاری، بازی‌ها بزرگ‌تر می‌شوند و می‌توانی رکوردت را بالاتر ببری.</p><button class="btn" data-act="gameLearn">آیهٔ تازه بکارم</button></div>
+    <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">یک بار دیگر 🔁</button><button class="btn ghost" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
+  }
   if (g) return `<div class="card empty" style="margin-top:24px"><div class="big-emoji">${GAMES[g].emoji}</div><h1>آفرین ${esc(p.name)}!</h1>
     <div class="stat-grid" style="margin:14px 0"><div><b>${fa(sess.stars)}</b><span>ستارهٔ بازی</span></div><div><b>${fa(sess.q.length)}</b><span>دور بازی</span></div></div>
     <div class="stack" style="margin-top:12px"><button class="btn gold" data-act="gameAgain">یک بار دیگر 🔁</button><button class="btn" data-act="endSess" data-to="games">بازی‌های دیگر</button><button class="btn ghost" data-act="endSess" data-to="">صفحهٔ اصلی</button></div></div>`;
@@ -1150,7 +1194,13 @@ function completeItem(res) {
     plantNew(it.s, it.a); addStars(3); sess.stars += 3; sess.newN.push(it); dayRec().nw++;
     if (surahStats(it.s).done) { sess.surahDone = it.s; celebrate(70); chime('big'); } else { celebrate(14); chime(); }
   } else if (it.game) {
-    if (res === 'good') { addStars(1); sess.stars++; sess.good++; chime('big'); } else chime();
+    const rc = (P().rec = P().rec || {}), e = rc[it.game] = rc[it.game] || { b: 0 };
+    if (res === 'good') {
+      sess.good++; sess.gs = (sess.gs || 0) + 1; sess.bs = Math.max(sess.bs || 0, sess.gs);
+      if (sess.gs > e.b) { if (e.b > 0) sess.newRec = true; e.b = sess.gs; }
+      if (++sess.gstar <= 10) { addStars(1); sess.stars++; }   // سقف ستارهٔ هر دور بازی: ۱۰
+      chime('big');
+    } else { sess.gs = 0; chime(); }
     touchDay();
   } else if (!it.pr && !it.retry) {
     grade(it.s, it.a, res); touchDay(); dayRec().rv++; sess.rev++;
@@ -1311,7 +1361,9 @@ WG.bubbles = {
     const solved = st.next >= st.u.length;
     return `<p class="prompt">${solved ? 'آفرین! همهٔ حباب‌ها ترکید. آیه را بلند بخوان' : 'حباب‌ها را به ترتیب آیه بترکان'}</p>
       <div class="built ayah" aria-live="polite">${st.got.length ? st.got.map(i => esc(st.u[i])).join(' ') : '<span class="muted" style="font-size:1rem;font-family:var(--ui)">کلمهٔ اول را پیدا کن</span>'}</div>
-      ${solved ? contBtn : `<div class="bubbles">${st.u.map((t, i) => st.got.includes(i) ? '' : `<button class="bubble" style="left:${st.pos[i].x}%;top:${st.pos[i].y}%;--h:${st.pos[i].h};--dur:${st.pos[i].d}s" data-act="bubTap" data-i="${i}">${esc(t)}</button>`).join('')}</div>`}`;
+      ${solved ? contBtn : bubSupported()
+        ? `<div class="bub3d"><canvas id="b3c" aria-hidden="true"></canvas>${st.u.map((t, i) => st.got.includes(i) ? '' : `<button class="b3w" data-act="bubTap" data-i="${i}">${esc(t)}</button>`).join('')}</div>`
+        : `<div class="bubbles">${st.u.map((t, i) => st.got.includes(i) ? '' : `<button class="bubble" style="left:${st.pos[i].x}%;top:${st.pos[i].y}%;--h:${st.pos[i].h};--dur:${st.pos[i].d}s" data-act="bubTap" data-i="${i}">${esc(t)}</button>`).join('')}</div>`}`;
   }
 };
 
@@ -1363,19 +1415,6 @@ WG.fade = {
   }
 };
 
-/* ---- حافظهٔ دو نیمه (چند آیه) ---- */
-WG.memory = {
-  init: it => {
-    const cards = []; it.set.forEach((x, i) => { const w = words(x.s, x.a), k = Math.min(3, Math.floor(w.length / 2)); cards.push({ pair: i, t: w.slice(0, k).join(' ') + ' …' }, { pair: i, t: '… ' + w.slice(-k).join(' ') }); });
-    return { cards: shuffle(cards), open: [], matched: new Set(), busy: false };
-  },
-  html: (it, st) => {
-    const solved = st.matched.size === st.cards.length;
-    return `<p class="prompt">${solved ? 'آفرین! همهٔ جفت‌ها پیدا شد' : 'ابتدا و انتهای هر آیه را جفت کن'}</p>
-      <div class="mem">${st.cards.map((c, i) => { const up = st.open.includes(i) || st.matched.has(i); return `<button class="mc${up ? ' up' : ''}${st.matched.has(i) ? ' match' : ''}" data-act="memTap" data-i="${i}" ${up ? 'aria-label="باز"' : 'aria-label="بسته"'}>${up ? esc(c.t) : '🌿'}</button>`; }).join('')}</div>${solved ? contBtn : ''}`;
-  }
-};
-
 /* ---- ردیف آیه‌ها (چند آیهٔ پشت‌سرهم) ---- */
 const ayText = x => byId[x.s].v[x.a - 1][0];
 WG.seq = {
@@ -1408,33 +1447,30 @@ const GAMES = {
   bubbles: { emoji: '🫧', name: 'حباب‌های کلمه', desc: 'حباب‌ها را به ترتیب آیه بترکان', hue: 185, kind: 'bubbles', need: w => w.length >= 2 },
   spot: { emoji: '🔍', name: 'اشتباه‌یاب', desc: 'جای اشتباه آیه را پیدا کن', hue: 18, kind: 'spot', need: w => w.length >= 2 },
   blank: { emoji: '✏️', name: 'جای خالی', desc: 'کلمهٔ جاافتاده را پیدا کن', hue: 150, kind: 'blank', need: w => w.length >= 2 },
-  memory: { emoji: '🃏', name: 'حافظهٔ دو نیمه', desc: 'ابتدا و انتهای هر آیه را جفت کن', hue: 285, kind: 'memory', multi: true },
   seq: { emoji: '🪜', name: 'ردیف آیه‌ها', desc: 'آیه‌های پشت‌سرهم را مرتب کن', hue: 335, kind: 'seq', multi: true },
   listen: { emoji: '🎧', name: 'گوش‌تیز', desc: 'آیه را بشنو و پیدایش کن', hue: 45, kind: 'lp', need: () => true }
 };
+const recOf = id => ((P().rec || {})[id] || {}).b || 0;
 const learnedList = () => Object.keys(P().ay).map(k => { const [s, a] = k.split(':').map(Number), x = P().ay[k]; return { s, a, b: x.b, d: x.d }; });
 const weakFirst = l => l.map(x => ({ x, r: x.b + Math.random() * 2.5 - (x.d <= today() ? 1 : 0) })).sort((p, q) => p.r - q.r).map(o => o.x);
-function buildGame(id) {
+function buildGame(id) {              // به اندازهٔ همهٔ آیه‌های حفظ‌شده سؤال دارد (هر آیه یک بار، به ترتیب تصادفی)
   const g = GAMES[id], L = learnedList(), q = [];
   if (!g.multi) {
-    const pool = weakFirst(L.filter(x => g.need(words(x.s, x.a))));
-    for (let i = 0; i < 5 && pool.length; i++) { const x = pool[i % pool.length]; q.push({ t: 'rev', s: x.s, a: x.a, kind: g.kind, pr: true, game: id }); }
-    return q;
-  }
-  if (id === 'memory') {
-    const pool = L.filter(x => words(x.s, x.a).length >= 4); if (pool.length < 3) return q;
-    for (let r = 0; r < (pool.length >= 8 ? 2 : 1); r++) { const set = shuffle(pool).slice(0, Math.min(5, pool.length)).map(x => ({ s: x.s, a: x.a })); q.push({ t: 'rev', s: set[0].s, a: set[0].a, kind: 'memory', set, multi: true, pr: true, game: id }); }
+    shuffle(L.filter(x => g.need(words(x.s, x.a)))).forEach(x => q.push({ t: 'rev', s: x.s, a: x.a, kind: g.kind, pr: true, game: id, full: 1 }));
     return q;
   }
   const bySurah = {}; L.forEach(x => (bySurah[x.s] = bySurah[x.s] || []).push(x.a));
-  const runs = []; Object.entries(bySurah).forEach(([s, l]) => { l.sort((p, q2) => p - q2); let cur = [l[0]]; for (let i = 1; i <= l.length; i++) { if (l[i] === cur[cur.length - 1] + 1) cur.push(l[i]); else { if (cur.length >= 3) runs.push({ s: +s, a: cur }); cur = [l[i]]; } } });
-  for (let r = 0; r < 3 && runs.length; r++) {
-    const run = pick(runs), len = Math.min(run.a.length, Math.random() < .5 ? 3 : 4), st = Math.random() * (run.a.length - len + 1) | 0;
-    const set = run.a.slice(st, st + len).map(a => ({ s: run.s, a })); q.push({ t: 'rev', s: set[0].s, a: set[0].a, kind: 'seq', set, multi: true, pr: true, game: id });
-  }
-  return q;
+  Object.entries(bySurah).forEach(([s, l]) => {
+    l.sort((p, q2) => p - q2); const runs = []; let cur = [l[0]];
+    for (let i = 1; i <= l.length; i++) { if (l[i] === cur[cur.length - 1] + 1) cur.push(l[i]); else { if (cur.length >= 3) runs.push(cur); cur = [l[i]]; } }
+    runs.forEach(run => {                                   // هر دنبالهٔ پشت‌سرهم به تکه‌های ۳ تا ۵ آیه‌ای بریده می‌شود
+      let i = 0; while (i < run.length) { const rem = run.length - i, len = rem <= 5 ? rem : 3, set = run.slice(i, i + len).map(a => ({ s: +s, a })); i += len;
+        q.push({ t: 'rev', s: set[0].s, a: set[0].a, kind: 'seq', set, multi: true, pr: true, game: id, full: 1 }); }
+    });
+  });
+  return shuffle(q);
 }
-const gameReason = id => id === 'memory' ? 'سه آیهٔ حفظ‌شده (چهار کلمه یا بیشتر) لازم است' : id === 'seq' ? 'سه آیهٔ پشت‌سرهم حفظ‌شده لازم است' : 'هنوز آیهٔ مناسبی نکاشته‌ای';
+const gameReason = id => id === 'seq' ? 'سه آیهٔ پشت‌سرهم حفظ‌شده لازم است' : 'هنوز آیهٔ مناسبی نکاشته‌ای';
 function startGame(id) {
   const q = buildGame(id); if (!q.length) { toast(gameReason(id)); return; }
   sess = null; startSession(q);
@@ -1443,7 +1479,7 @@ VIEW.games = () => {
   const nL = learnedList().length;
   const cards = Object.entries(GAMES).map(([id, g]) => {
     const ok = nL && buildGame(id).length > 0;
-    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
+    return `<button class="gcard" style="--gh:${g.hue}" data-act="gameStart" data-g="${id}" ${ok ? '' : 'disabled'}><span class="gem" aria-hidden="true">${g.emoji}</span><span class="gtx"><b>${g.name}</b><small>${ok ? g.desc + (recOf(id) ? ' · 🏆 رکورد: ' + fa(recOf(id)) : '') : gameReason(id)}</small></span><span class="go" aria-hidden="true">‹</span></button>`;
   }).join('');
   return `<div class="stack"><h1>بازی‌ها</h1>
     <p class="muted" style="margin:0">با آیه‌هایی که کاشته‌ای بازی کن تا محکم‌تر شوند. هر دورِ بی‌اشتباه یک ستاره دارد ⭐</p>
@@ -2934,7 +2970,7 @@ VIEW.g3_after = ([id]) => {
     const q = G3.ptr.get(e.pointerId); if (!q) return;
     if (G3.ptr.size === 2) {
       const o = [...G3.ptr.entries()].find(([k]) => k !== e.pointerId)[1], d0 = Math.hypot(q.x - o.x, q.y - o.y), a0 = Math.atan2(q.y - o.y, q.x - o.x); q.x = e.clientX; q.y = e.clientY;
-      const d1 = Math.hypot(q.x - o.x, q.y - o.y), a1 = Math.atan2(q.y - o.y, q.x - o.x); G3.D *= d0 / Math.max(10, d1); G3.yaw -= (a1 - a0); q.mv = 99; return;
+      const d1 = Math.hypot(q.x - o.x, q.y - o.y), a1 = Math.atan2(q.y - o.y, q.x - o.x); G3.D *= d0 / Math.max(10, d1); G3.yaw += (a1 - a0); q.mv = 99; return;
     }
     const dx = e.clientX - q.x, dy = e.clientY - q.y, s = sc(), cy = Math.cos(G3.yaw), sy = Math.sin(G3.yaw); q.mv += Math.abs(dx) + Math.abs(dy);
     G3.tx += -(cy * dx) * s + (-sy) * dy * s; G3.tz += (sy * dx) * s + (-cy) * dy * s; q.x = e.clientX; q.y = e.clientY;
@@ -3233,6 +3269,176 @@ VIEW.downloads_after = () => { dlScan(); };
 
 /* ============ اتصال دکمه‌ها ============ */
 const applyFs = () => document.documentElement.style.setProperty('--fs', S.set.fs);
+/* ============ حباب‌های سه‌بعدی (WebGL) ============
+   هر حباب یک کرهٔ شفاف است: شکست نور، رنگین‌کمان لایهٔ نازک صابون، بازتاب پنجره، پیچ‌وتاب نرم،
+   عمق و پارالاکس، و ترکیدن با حلقهٔ موج و قطره‌های پاشیده. برچسب کلمه‌ها دکمه‌های HTML روی بوم‌اند. */
+const BUB = { ok: null, cv: null, gl: null, raf: 0, t0: 0, list: [], px: 0, py: 0, tx: 0, ty: 0, W: 0, H: 0, st: null };
+const BUB_VS = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}';
+const BUB_FS = `precision highp float;
+uniform vec2 R;uniform float T;uniform vec2 P;
+uniform vec4 B[8];   // x,y,r,popAge(<0 = سالم)
+uniform vec4 C[8];   // wobblePhase, depth, hue, tint
+float h1(float n){return fract(sin(n*91.345)*47453.5453);}
+vec3 bgAt(vec2 q){
+  vec2 uv=q/R;uv.y=1.-uv.y;
+  vec3 top=vec3(.86,.96,.98),bot=vec3(.58,.84,.86);
+  vec3 c=mix(bot,top,smoothstep(0.,1.,uv.y));
+  float x=uv.x*R.x/R.y;
+  float ray=sin(x*5.+uv.y*2.2+T*.25)*sin(x*9.-uv.y*3.+T*.17);
+  c+=vec3(.05,.07,.05)*smoothstep(.1,.9,ray)*uv.y;
+  float ca=sin(x*18.+T*.6+sin(uv.y*14.+T*.5)*1.4)*sin(uv.y*16.-T*.4+sin(x*12.)*1.2);
+  c+=vec3(.05,.06,.04)*smoothstep(.55,1.,ca)*(.4+uv.y*.6);
+  c*=1.-.22*smoothstep(.55,1.15,length((uv-.5)*vec2(1.,1.2)));
+  return c;
+}
+vec3 film(float h){return .5+.5*cos(6.2831*(h+vec3(0.,.33,.67)));}
+void main(){
+  vec2 f=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);
+  vec3 col=bgAt(f);
+  for(int i=0;i<8;i++){
+    vec4 b=B[i],c=C[i];
+    if(b.z<=0.)continue;
+    vec2 ctr=b.xy+P*(c.y*14.);
+    float age=b.w;
+    if(age<0.){
+      float wb=.045*sin(T*2.1+c.x)+.02*sin(T*3.3+c.x*2.);
+      vec2 d=(f-ctr);
+      d.x/=1.+wb;d.y/=1.-wb;
+      vec2 p=d/b.z;
+      float r2=dot(p,p);
+      if(r2<1.08){
+        float z=sqrt(max(0.,1.-r2));
+        vec3 n=normalize(vec3(p.x,-p.y,z));
+        float fr=pow(1.-z,2.4);
+        vec3 refr=bgAt(f-n.xy*vec2(1.,-1.)*b.z*.28);
+        refr=mix(refr,refr*vec3(.93,1.,1.),.5);
+        float fh=fract(c.z+n.y*.35+z*1.6+T*.04+.25*sin(p.x*2.+T*.6));
+        vec3 irid=film(fh)*(.1+fr*.75);
+        vec3 L=normalize(vec3(-.45,.7,.55));
+        float sp=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),70.)*1.3;
+        vec2 wq=p*mat2(.94,.34,-.34,.94)-vec2(-.38,-.42);
+        float win=smoothstep(.0,.06,.2-abs(wq.x))*smoothstep(0.,.06,.13-abs(wq.y))*.55;
+        win*=smoothstep(1.,.7,r2);
+        float rim=pow(max(dot(n,normalize(vec3(.5,-.65,.45))),0.),16.)*.28;
+        vec3 body=refr*.97+irid+vec3(.5,.72,.86)*fr*.30+sp+win+rim*vec3(.8,.95,1.);
+        body=mix(body,vec3(1.,.45,.42),c.w*.35*(.4+fr));
+        float edge=smoothstep(1.06,.97,sqrt(r2));
+        col=mix(col,body,edge);
+        col=mix(col,col-.08,smoothstep(.94,1.,sqrt(r2))*(1.-smoothstep(1.,1.06,sqrt(r2)))*.8);
+      }
+    }else if(age<.85){
+      vec2 d=f-ctr;float L=length(d);
+      float e=1.-exp(-age*7.);
+      float R2=b.z*(1.+1.5*e);
+      float ring=smoothstep(b.z*.07,0.,abs(L-R2))*(1.-age/.5);
+      ring=max(ring,0.)*.7;
+      col+=vec3(.9,.98,1.)*ring;
+      float sh=smoothstep(b.z*.16,0.,abs(L-R2*.78))*max(0.,1.-age/.3)*.35;
+      col+=vec3(.7,.9,1.)*sh;
+      for(int k=0;k<14;k++){
+        float fk=float(k);
+        float an=fk*.4488+h1(fk+c.x)*.5;
+        float sp=1.4+h1(fk*3.1+c.x)*1.1;
+        vec2 dir=vec2(cos(an),sin(an));
+        vec2 q=ctr+dir*b.z*(1.+sp*e)+vec2(0.,age*age*b.z*2.6);
+        float rr=b.z*(.075+.05*h1(fk*7.7))*max(0.,1.-age/.8);
+        float m=smoothstep(rr,rr*.55,length(f-q));
+        vec2 u=(f-q)/max(rr,.001);
+        float hl=smoothstep(.5,0.,length(u-vec2(-.35,-.35)));
+        col=mix(col,vec3(.8,.93,.98)+hl*.4,m*.85);
+      }
+    }
+  }
+  gl_FragColor=vec4(col,1.);
+}`;
+function bubSupported() {
+  if (BUB.ok != null) return BUB.ok;
+  try { const c = document.createElement('canvas'); BUB.ok = !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (e) { BUB.ok = false; }
+  return BUB.ok;
+}
+function bubSetup(cv, st) {
+  const gl = cv.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false }) || cv.getContext('experimental-webgl');
+  if (!gl) return false;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, BUB_VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, BUB_FS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('link');
+  gl.useProgram(pr);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  if (BUB.st !== st) BUB.list = [];
+  BUB.gl = gl; BUB.pr = pr; BUB.cv = cv; BUB.st = st;
+  BUB.u = { R: gl.getUniformLocation(pr, 'R'), T: gl.getUniformLocation(pr, 'T'), P: gl.getUniformLocation(pr, 'P'), B: gl.getUniformLocation(pr, 'B'), C: gl.getUniformLocation(pr, 'C') };
+  bubLayout();
+  return true;
+}
+function bubLayout() {                                              // اندازه و جای هر حباب از روی بوم
+  const cv = BUB.cv, box = cv.parentElement, st = BUB.st, r = box.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  BUB.W = r.width; BUB.H = r.height; cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); BUB.dpr = dpr;
+  const n = st.u.length, cols = n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), cell = Math.min(BUB.W / cols, BUB.H / rows);
+  BUB.list = st.u.map((t, i) => {
+    const old = BUB.list[i], len = [...t].length, depth = .15 + .85 * ((i * 0.618 + .13) % 1);
+    const rad = Math.max(cell * .36, Math.min(cell * .5, cell * (.33 + .014 * len))) * (.9 + .16 * depth);
+    return Object.assign({ i, t, len, depth, r: rad, x0: +st.pos[i].x / 100 * BUB.W, y0: +st.pos[i].y / 100 * BUB.H, ph: Math.random() * 6.28, ph2: Math.random() * 6.28, hue: Math.random(), pop: -1, shake: 0, sh0: 0, gone: !!st.got.includes(i) }, old && { ph: old.ph, ph2: old.ph2, hue: old.hue, pop: old.pop, shake: old.shake, sh0: old.sh0, gone: old.gone });
+  });
+  BUB.list.forEach(b => { b.x0 = Math.min(BUB.W - b.r - 4, Math.max(b.r + 4, b.x0)); b.y0 = Math.min(BUB.H - b.r - 4, Math.max(b.r + 4, b.y0)); });
+}
+function bubFrame(now) {
+  const cv = document.getElementById('b3c');
+  if (!cv || !sess || !sess.cur || !sess.cur.st || !sess.cur.st.u) { BUB.raf = 0; BUB.cv = null; return; }
+  if (cv !== BUB.cv) { try { if (!bubSetup(cv, sess.cur.st)) { BUB.raf = 0; return; } } catch (e) { BUB.ok = false; BUB.raf = 0; return; } BUB.t0 = BUB.t0 || now; }
+  const gl = BUB.gl, T = (now - BUB.t0) / 1000, calm = matchMedia('(prefers-reduced-motion:reduce)').matches ? .25 : 1;
+  BUB.px += (BUB.tx - BUB.px) * .08; BUB.py += (BUB.ty - BUB.py) * .08;
+  const live = BUB.list.filter(b => !b.gone || (b.pop >= 0 && T - b.pop < .85)).sort((a, b) => a.depth - b.depth).slice(0, 8);
+  const Bv = new Float32Array(32), Cv = new Float32Array(32);
+  live.forEach((b, k) => {
+    const t = T * calm, bx = b.x0 + Math.sin(t * .55 + b.ph) * 9 + Math.sin(t * 1.3 + b.ph2) * 3, by = b.y0 + Math.cos(t * .42 + b.ph2) * 10 - Math.sin(t * .9 + b.ph) * 3;
+    const sh = b.shake ? Math.sin((T - b.sh0) * 48) * 7 * Math.max(0, 1 - (T - b.sh0) / .4) : 0;
+    b.cx = bx + sh + BUB.px * b.depth * 14; b.cy = by + BUB.py * b.depth * 10;
+    Bv.set([bx + sh, by, b.r, b.pop >= 0 ? T - b.pop : -1], k * 4);
+    Cv.set([b.ph, b.depth, b.hue, b.shake && T - b.sh0 < .4 ? 1 - (T - b.sh0) / .4 : 0], k * 4);
+  });
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.uniform2f(BUB.u.R, BUB.W, BUB.H); gl.uniform1f(BUB.u.T, T); gl.uniform2f(BUB.u.P, BUB.px, BUB.py);
+  const sc = BUB.dpr; gl.uniform2f(BUB.u.R, cv.width, cv.height);
+  const sB = Bv.map((v, i) => i % 4 === 3 ? v : v * sc);              // مختصات بر حسب پیکسل بوم
+  gl.uniform2f(BUB.u.P, BUB.px * sc, BUB.py * sc);
+  const C2 = Cv.slice(); gl.uniform4fv(BUB.u.B, sB); gl.uniform4fv(BUB.u.C, C2);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  BUB.list.forEach(b => {                                           // برچسب‌ها همراه حباب‌ها
+    const el = b.el || (b.el = cv.parentElement.querySelector('[data-i="' + b.i + '"]')); if (!el) return;
+    if (b.gone) { el.style.display = 'none'; return; }
+    const bx = b.x0 + Math.sin(T * calm * .55 + b.ph) * 9 + Math.sin(T * calm * 1.3 + b.ph2) * 3 + (b.shake ? Math.sin((T - b.sh0) * 48) * 7 * Math.max(0, 1 - (T - b.sh0) / .4) : 0) + BUB.px * b.depth * 14;
+    const by = b.y0 + Math.cos(T * calm * .42 + b.ph2) * 10 - Math.sin(T * calm * .9 + b.ph) * 3 + BUB.py * b.depth * 10;
+    el.style.width = Math.round(b.r * 1.62) + 'px';
+    el.style.fontSize = Math.max(13, Math.min(26, 3.1 * b.r / Math.min(Math.max(b.len, 3), 9))) + 'px';
+    el.style.transform = 'translate(' + (bx - b.r * .81).toFixed(1) + 'px,' + (by).toFixed(1) + 'px) translateY(-50%)';
+  });
+  BUB.raf = requestAnimationFrame(bubFrame);
+}
+function bubStart() { if (!BUB.raf) BUB.raf = requestAnimationFrame(bubFrame); }
+function bubNow() { return (performance.now() - BUB.t0) / 1000; }
+function bubPop(i) { const b = BUB.list[i]; if (!b) return; b.pop = bubNow(); b.gone = true; popSnd(); }
+function bubWrong(i) { const b = BUB.list[i]; if (!b) return; b.shake = 1; b.sh0 = bubNow(); }
+function popSnd() {
+  if (!S.set.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t0 = actx.currentTime, len = Math.floor(actx.sampleRate * .09), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+    for (let k = 0; k < len; k++) d[k] = (Math.random() * 2 - 1) * Math.pow(1 - k / len, 3);
+    const s = actx.createBufferSource(); s.buffer = buf; const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900 + Math.random() * 700; f.Q.value = 1.1;
+    const g = actx.createGain(); g.gain.value = .5; s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t0);
+    const o = actx.createOscillator(), g2 = actx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(620 + Math.random() * 120, t0); o.frequency.exponentialRampToValueAtTime(160, t0 + .09);
+    g2.gain.setValueAtTime(.22, t0); g2.gain.exponentialRampToValueAtTime(.001, t0 + .11); o.connect(g2); g2.connect(actx.destination); o.start(t0); o.stop(t0 + .12);
+  } catch (e) { }
+}
+document.addEventListener('pointermove', e => {
+  const c = BUB.cv; if (!c || !c.isConnected) return; const r = c.getBoundingClientRect();
+  BUB.tx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - .5) * 2)); BUB.ty = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - .5) * 2));
+});
+window.addEventListener('deviceorientation', e => { if (!BUB.cv || e.gamma == null) return; BUB.tx = Math.max(-1, Math.min(1, e.gamma / 25)); BUB.ty = Math.max(-1, Math.min(1, ((e.beta || 0) - 40) / 30)); });
+window.addEventListener('resize', () => { if (BUB.cv && BUB.cv.isConnected) bubLayout(); });
+
 const same = (c) => sess && sess.cur === c;
 
 function advance() {
@@ -3254,12 +3460,13 @@ function cleanWd(w) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 90 || Math.abs(y) > 90) continue; out.b.push({ s, x, y, n: Math.max(0, Math.min(byId[s].v.length, Math.round(+b.n) || 0)) }); }
   return out;
 }
+const cleanRec = r => { const o = {}; for (const k in (r || {})) if (GAMES[k]) o[k] = { b: Math.max(0, Math.min(99999, Math.floor(+(r[k] || {}).b || 0))) }; return o; };
 function cleanProfile(p) {
   const n = x => Number.isFinite(+x) ? +x : 0;
   const q = { id: String(p.id || uid()).replace(/[^\w-]/g, ''), name: String(p.name || 'کودک').slice(0, 20), av: AVATARS.includes(p.av) ? p.av : AVATARS[0],
     ay: {}, days: {}, stars: n(p.stars), streak: { cur: n(p.streak && p.streak.cur), best: n(p.streak && p.streak.best), last: /^\d{4}-\d\d-\d\d$/.test(p.streak && p.streak.last) ? p.streak.last : '' },
     goal: { newPerDay: Math.min(5, Math.max(1, n(p.goal && p.goal.newPerDay) || 2)), revMax: Math.min(20, Math.max(5, n(p.goal && p.goal.revMax) || 10)) },
-    rb: Math.max(0, n(p.rb)), wd: cleanWd(p.wd), al: cleanAl(p.al), ale: cleanAle(p.ale), cur: byId[p.cur] ? +p.cur : PATH[0], created: /^\d{4}-\d\d-\d\d$/.test(p.created) ? p.created : today() };
+    rb: Math.max(0, n(p.rb)), wd: cleanWd(p.wd), al: cleanAl(p.al), ale: cleanAle(p.ale), rec: cleanRec(p.rec), cur: byId[p.cur] ? +p.cur : PATH[0], created: /^\d{4}-\d\d-\d\d$/.test(p.created) ? p.created : today() };
   for (const k in (p.ay || {})) {
     const [s, a] = k.split(':').map(Number), x = p.ay[k];
     if (byId[s] && a >= 1 && a <= byId[s].v.length && x && /^\d{4}-\d\d-\d\d$/.test(x.d)) q.ay[k] = { b: Math.min(5, Math.max(1, n(x.b) || 1)), d: x.d, n: n(x.n), l: n(x.l), t: /^\d{4}-\d\d-\d\d$/.test(x.t) ? x.t : x.d };
@@ -3337,22 +3544,19 @@ const A = {
   pzSlot: el => { const st = sess.cur.st; if (st.sel != null) pzPlace(st.sel, +el.dataset.slot); },
   bubTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.u[i]);
-    if (i === st.next) { st.got.push(i); st.next++; chime(); el.classList.add('pop'); setTimeout(() => same(c) && draw(), 180); }
-    else { c.mist++; chime('bad'); el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); }
+    const g3 = !!document.getElementById('b3c');
+    if (i === st.next) {
+      st.got.push(i); st.next++;
+      if (g3 && st.next < st.u.length) {                            // بدون بازکشیدن صفحه: حباب جلوی چشم می‌ترکد
+        bubPop(i); chime(); el.style.pointerEvents = 'none'; const bt = document.querySelector('.built'); if (bt) bt.innerHTML = st.got.map(k => esc(st.u[k])).join(' ');
+      } else if (g3) { bubPop(i); chime(); setTimeout(() => same(c) && draw(), 650); }
+      else { chime(); el.classList.add('pop'); setTimeout(() => same(c) && draw(), 180); }
+    } else { c.mist++; chime('bad'); if (g3) bubWrong(i); else { el.classList.add('no'); setTimeout(() => el.classList.remove('no'), 450); } }
   },
   spotTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i; playWordText(st.w2[i]);
     if (st.bad.includes(i)) { st.found = true; chime(); draw(); }
     else { c.mist++; st.wrong++; chime('bad'); el.classList.add('no'); if (st.wrong >= 2) { st.tip = true; draw(); } }
-  },
-  memTap: el => {
-    const c = sess.cur, st = c.st, i = +el.dataset.i; if (st.busy || st.open.includes(i) || st.matched.has(i)) return;
-    st.open.push(i); draw();
-    if (st.open.length === 2) {
-      const [x, y] = st.open;
-      if (st.cards[x].pair === st.cards[y].pair) { st.matched.add(x); st.matched.add(y); st.open = []; chime(); setTimeout(() => same(c) && draw(), 300); }
-      else { c.mist++; st.busy = true; chime('bad'); setTimeout(() => { if (!same(c)) return; st.open = []; st.busy = false; draw(); }, 900); }
-    }
   },
   seqTap: el => {
     const c = sess.cur, st = c.st, i = +el.dataset.i;
@@ -3366,6 +3570,7 @@ const A = {
     draw();
   },
   gameStart: el => startGame(el.dataset.g),
+  gameLearn: () => { stopAudio(); sess = null; startMode('new'); },
   gameAgain: () => { const g = sess.q[0].game; sess = null; startGame(g); },
   sideGame: el => {
     const g = el.dataset.g; closeModal();
@@ -4159,7 +4364,6 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   const m = { pin: 'pinGo', ans: 'mathGo', nm: 'create', npin: 'savePin' }[e.target.id]; if (m) { e.preventDefault(); A[m](); }
 });
-window.addEventListener('hashchange', route);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (R().name !== 'lesson') draw(); });
 window.addEventListener('appinstalled', () => { deferredPrompt = null; });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
